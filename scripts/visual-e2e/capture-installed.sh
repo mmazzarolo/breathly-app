@@ -50,13 +50,14 @@ for theme in light dark; do
   output_dir="artifacts/visual-e2e/runs/${run_id}/${platform}/${revision}/${theme}"
   mkdir -p "$output_dir"
 
-  if maestro test \
-      --udid "$device_id" \
-      --env "VISUAL_VARIANT=${theme}" \
-      --test-output-dir "$output_dir" \
-      --format HTML-DETAILED \
-      --output "${output_dir}-report.html" \
-      .maestro/visual/static-parity.yaml; then
+  if [[ "$platform" == "android" ]]; then device_env="E2E_ANDROID_DEVICE"; else device_env="E2E_IOS_DEVICE"; fi
+  if env "${device_env}=${device_id}" \
+      VISUAL_VARIANT="$theme" \
+      VISUAL_OUTPUT_DIR="$PWD/$output_dir" \
+      node_modules/.bin/e2e run \
+      --config e2e.visual.config.ts \
+      --target "$platform" \
+      --output "$PWD/${output_dir}-report"; then
     test_status=0
   else
     test_status=$?
@@ -65,7 +66,7 @@ for theme in light dark; do
   node scripts/visual-e2e/sanitize-artifacts.mjs \
     --redact "$device_id" \
     "$output_dir" \
-    "${output_dir}-report.html"
+    "${output_dir}-report"
 
   if [[ $test_status -ne 0 ]]; then
     exit "$test_status"
