@@ -1,0 +1,58 @@
+appId: com.mmazzarolo.breathly
+name: Use Bell to restore screen-off guidance for a half-second hold
+---
+- clearState
+- launchApp
+- tapOn:
+    id: home.customize
+- tapOn:
+    id: settings.screen-off
+- tapOn:
+    id: settings.pattern
+- scrollUntilVisible:
+    element:
+      id: settings.custom-pattern
+    direction: DOWN
+- tapOn:
+    id: settings.custom-pattern
+- tapOn:
+    id: settings.pattern.template
+- tapOn: "Coherent"
+- assertVisible: ".*11 seconds per breath.*"
+- tapOn:
+    id: settings.custom-pattern.step.1.increase
+- assertVisible: ".*11.5 seconds per breath.*"
+- tapOn:
+    id: settings.pattern.save
+- tapOn:
+    id: "settings.pattern.custom-.*"
+- assertVisible: ".*0.5-second hold is too short for a voice cue.*"
+- tapOn:
+    id: settings.fix
+- assertVisible: ".*Bell.*"
+- runFlow:
+    file: ../subflows/close-settings.yaml
+- assertVisible: "Audio continues when you lock your phone"
+- tapOn:
+    id: home.start-session
+- extendedWaitUntil:
+    visible:
+      id: exercise.running
+    timeout: 10000
+- pressKey: home
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible:
+      id: exercise.running
+    timeout: 8000
+- tapOn:
+    id: exercise.pause
+- tapOn:
+    id: exercise.resume
+- tapOn:
+    id: exercise.pause
+- tapOn:
+    id: exercise.close
+- assertVisible:
+    id: home.screen

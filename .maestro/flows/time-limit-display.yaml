@@ -17,22 +17,11 @@ name: Show two-digit exercise time limit
     element:
       id: "settings.timer.increase"
     direction: DOWN
-- tapOn:
-    id: "settings.timer.increase"
-- tapOn:
-    id: "settings.timer.increase"
-- tapOn:
-    id: "settings.timer.increase"
-- tapOn:
-    id: "settings.timer.increase"
-- tapOn:
-    id: "settings.timer.increase"
-- tapOn:
-    id: "settings.timer.increase"
-- tapOn:
-    id: "settings.timer.increase"
-- tapOn:
-    id: "settings.timer.increase"
+- repeat:
+    times: 16
+    commands:
+      - tapOn:
+          id: "settings.timer.increase"
 - assertVisible:
     id: "settings.timer.value"
-    text: "10"
+    text: "10 min"

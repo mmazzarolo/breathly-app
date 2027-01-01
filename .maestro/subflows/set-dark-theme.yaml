@@ -1,24 +1,6 @@
 appId: com.mmazzarolo.breathly
 ---
-# On Android the theme choice is an inline segmented button row.
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - tapOn:
-          id: "settings.theme.option.dark"
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - tapOn:
-          id: "settings.theme"
-      - swipe:
-          from:
-            id: "settings.theme.picker"
-          direction: UP
-      - swipe:
-          from:
-            id: "settings.theme.picker"
-          direction: UP
-- assertVisible: ".*Dark theme.*"
+- tapOn:
+    id: "settings.theme"
+- tapOn: "Dark"
+- assertVisible: ".*Dark.*"

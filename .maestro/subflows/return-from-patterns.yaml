@@ -9,7 +9,7 @@ appId: com.mmazzarolo.breathly
     when:
       platform: iOS
     commands:
-      - tapOn: "Customizations"
+      - tapOn: "Settings"
 - extendedWaitUntil:
     visible:
       id: "settings.screen"

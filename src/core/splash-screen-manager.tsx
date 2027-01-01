@@ -12,8 +12,7 @@ if (Platform.OS !== "web") {
   void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 }
 
-// The same two assets the native splash uses, so the hand-off from the launch screen to
-// this overlay draws exactly the same thing.
+// Match the iOS launch storyboard. Android uses its own native-only manager.
 const splashImageAssets = {
   light: require("../../assets/splash.png"),
   dark: require("../../assets/splash-dark.png"),

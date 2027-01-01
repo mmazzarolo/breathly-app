@@ -1,0 +1,12 @@
+appId: com.mmazzarolo.breathly
+---
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - pressKey: Enter
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard

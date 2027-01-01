@@ -6,7 +6,7 @@ import {
   type AudioSource,
 } from "expo-audio";
 import { Platform } from "react-native";
-import { sounds } from "@breathly/assets/sounds";
+import { endingBell, guideCues } from "@breathly/assets/sounds";
 import { GuidedBreathingMode } from "@breathly/types/guided-breathing-mode";
 import { GuidedBreathingStep } from "@breathly/types/guided-breathing-step";
 
@@ -17,68 +17,32 @@ const configureAudioMode = () =>
     interruptionMode: Platform.OS === "android" ? "duckOthers" : "mixWithOthers",
   });
 
-type GuidedBreathingAudioSounds = {
-  [key in GuidedBreathingMode]: {
-    [key in GuidedBreathingStep]: AudioSource | undefined;
-  };
-};
+type StepCue = GuidedBreathingStep | "shortBell";
+type Cue = StepCue | "endingBell";
+let currentPlayer: AudioPlayer | undefined;
 
-const guidedBreathingAudioAssets: GuidedBreathingAudioSounds = {
-  laura: {
-    breatheIn: sounds.lauraBreatheIn,
-    breatheOut: sounds.lauraBreatheOut,
-    hold: sounds.lauraHold,
-  },
-  paul: {
-    breatheIn: sounds.paulBreatheIn,
-    breatheOut: sounds.paulBreatheOut,
-    hold: sounds.paulHold,
-  },
-  // The bell mode is used with the eyes closed, so the two directions must not sound the
-  // same. Only the direction changes are cued: `buildStepsMetadata` gives the id `hold` to
-  // both the step after the inhale and the step after the exhale, so any bell assigned to it
-  // sounds twice per cycle and stops the sequence alternating. Silence during a hold is
-  // unambiguous — the next bell says which way to breathe.
-  bell: {
-    breatheIn: sounds.cueBell1,
-    breatheOut: sounds.cueBell2,
-    hold: undefined,
-  },
-  disabled: {
-    breatheIn: undefined,
-    breatheOut: undefined,
-    hold: undefined,
-  },
-};
-
-// Partial: a mode may cue only some steps. Bell cues the two direction changes and leaves
-// the holds silent; `disabled` cues nothing at all.
-type CurrentGuidedBreathingSounds = {
-  [key in GuidedBreathingStep]?: AudioPlayer;
-};
-
-let currentGuidedBreathingSounds: CurrentGuidedBreathingSounds | undefined;
-let endingBellSound: AudioPlayer | undefined;
+let players: Partial<Record<Cue, AudioPlayer>> = {};
 let audioOperation = Promise.resolve();
 let requestedAudioGeneration = 0;
+let playbackRequest = 0;
 
-const enqueueAudioOperation = (operation: () => Promise<void>) => {
+const enqueueAudioOperation = (operation: () => void | Promise<void>) => {
   const result = audioOperation.then(operation, operation);
   audioOperation = result.catch(() => undefined);
   return result;
 };
 
-const disposeCurrentAudio = async () => {
-  const guidedBreathingSounds = currentGuidedBreathingSounds;
-  const bellSound = endingBellSound;
-
-  currentGuidedBreathingSounds = undefined;
-  endingBellSound = undefined;
-
-  bellSound?.remove();
-  guidedBreathingSounds?.breatheIn?.remove();
-  guidedBreathingSounds?.breatheOut?.remove();
-  guidedBreathingSounds?.hold?.remove();
+const disposeCurrentAudio = () => {
+  const previous = players;
+  players = {};
+  currentPlayer = undefined;
+  for (const player of Object.values(previous)) {
+    try {
+      player.remove();
+    } catch {
+      // One failed native release must not strand the other players.
+    }
+  }
 };
 
 const prepareAudioSource = async (source: AudioSource): Promise<AudioSource> => {
@@ -95,66 +59,82 @@ const prepareAudioSource = async (source: AudioSource): Promise<AudioSource> => 
   };
 };
 
-const prepareOptionalAudioSource = async (
-  source: AudioSource | undefined,
-): Promise<AudioSource | undefined> => (source == null ? undefined : prepareAudioSource(source));
+export function setupGuidedBreathingAudio(
+  guidedBreathingMode: GuidedBreathingMode,
+  shortBell = false,
+) {
+  // Disabled also silences completion. Release old players without taking audio focus.
+  if (guidedBreathingMode === "disabled") return releaseGuidedBreathingAudio();
 
-export function setupGuidedBreathingAudio(guidedBreathingMode: GuidedBreathingMode) {
   const audioGeneration = ++requestedAudioGeneration;
-  const stepAudioSources = guidedBreathingAudioAssets[guidedBreathingMode];
+  const stepAudioSources = guideCues[guidedBreathingMode];
 
   return enqueueAudioOperation(async () => {
-    await disposeCurrentAudio();
+    disposeCurrentAudio();
     if (audioGeneration !== requestedAudioGeneration) return;
 
     await configureAudioMode();
-    const [endingBellSource, breatheInSource, breatheOutSource, holdSource] = await Promise.all([
-      prepareAudioSource(sounds.endingBell),
-      prepareOptionalAudioSource(stepAudioSources.breatheIn),
-      prepareOptionalAudioSource(stepAudioSources.breatheOut),
-      prepareOptionalAudioSource(stepAudioSources.hold),
-    ]);
+    const [endingBellSource, breatheInSource, breatheOutSource, holdSource, shortSource] =
+      await Promise.all([
+        prepareAudioSource(endingBell),
+        prepareAudioSource(stepAudioSources.breatheIn),
+        prepareAudioSource(stepAudioSources.breatheOut),
+        prepareAudioSource(stepAudioSources.hold),
+        shortBell ? prepareAudioSource(guideCues.bell.hold) : undefined,
+      ]);
     if (audioGeneration !== requestedAudioGeneration) return;
 
-    endingBellSound = createAudioPlayer(endingBellSource);
-    // Each cue is built on its own, so a mode can cue some steps and not others. A mode with
-    // no cues at all (e.g. "disabled") keeps only the ending bell.
-    const stepPlayers: CurrentGuidedBreathingSounds = {};
-    if (breatheInSource != null) stepPlayers.breatheIn = createAudioPlayer(breatheInSource);
-    if (breatheOutSource != null) stepPlayers.breatheOut = createAudioPlayer(breatheOutSource);
-    if (holdSource != null) stepPlayers.hold = createAudioPlayer(holdSource);
-    if (Object.keys(stepPlayers).length > 0) currentGuidedBreathingSounds = stepPlayers;
+    try {
+      players.endingBell = createAudioPlayer(endingBellSource);
+      players.breatheIn = createAudioPlayer(breatheInSource);
+      players.breatheOut = createAudioPlayer(breatheOutSource);
+      players.hold = createAudioPlayer(holdSource);
+      if (shortSource !== undefined) players.shortBell = createAudioPlayer(shortSource);
+    } catch (error) {
+      disposeCurrentAudio();
+      throw error;
+    }
   });
 }
 
 export const releaseGuidedBreathingAudio = () => {
   requestedAudioGeneration++;
+  playbackRequest++;
   return enqueueAudioOperation(disposeCurrentAudio);
 };
 
 export const stopGuidedBreathingAudio = () => {
-  endingBellSound?.pause();
-  currentGuidedBreathingSounds?.breatheIn?.pause();
-  currentGuidedBreathingSounds?.breatheOut?.pause();
-  currentGuidedBreathingSounds?.hold?.pause();
+  playbackRequest++;
+  currentPlayer = undefined;
+  for (const player of Object.values(players)) {
+    try {
+      player.pause();
+    } catch {
+      // Backgrounding must still pause the session if a native player fails.
+    }
+  }
 };
 
-export const playGuidedBreathingSound = async (guidedBreathingStep: GuidedBreathingStep) => {
-  const player = currentGuidedBreathingSounds?.[guidedBreathingStep];
+const playCue = async (cue: Cue) => {
+  const player = players[cue];
+  if (!player) return;
+  const request = ++playbackRequest;
   try {
-    await player?.seekTo(0);
-    if (player === currentGuidedBreathingSounds?.[guidedBreathingStep]) player?.play();
+    // A previous cue may have started late. Stop it even if the new seek
+    // completes immediately, including when switching to the ending bell.
+    currentPlayer?.pause();
+    currentPlayer = undefined;
+    await player.seekTo(0);
+    // A pause, release or newer cue can arrive while the native seek is pending.
+    if (request === playbackRequest && player === players[cue]) {
+      player.play();
+      currentPlayer = player;
+    }
   } catch {
     // Audio cues are optional; keep the visual exercise running if a native player fails.
   }
 };
 
-export const playEndingBellSound = async () => {
-  const player = endingBellSound;
-  try {
-    await player?.seekTo(0);
-    if (player === endingBellSound) player?.play();
-  } catch {
-    // Completion must not fail because the optional ending bell could not play.
-  }
-};
+export const playGuidedBreathingSound = (step: StepCue) => playCue(step);
+
+export const playEndingBellSound = () => playCue("endingBell");

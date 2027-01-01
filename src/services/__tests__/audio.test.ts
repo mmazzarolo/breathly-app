@@ -10,16 +10,13 @@ jest.mock("expo-asset", () => ({
 }));
 
 jest.mock("@breathly/assets/sounds", () => ({
-  sounds: {
-    endingBell: 1,
-    lauraBreatheIn: 2,
-    lauraBreatheOut: 3,
-    lauraHold: 4,
-    paulBreatheIn: 5,
-    paulBreatheOut: 6,
-    paulHold: 7,
-    cueBell1: 8,
-    cueBell2: 9,
+  endingBell: 1,
+  guideCues: {
+    laura: { breatheIn: 2, breatheOut: 3, hold: 4 },
+    paul: { breatheIn: 5, breatheOut: 6, hold: 7 },
+    bell: { breatheIn: 8, breatheOut: 9, hold: 10 },
+    maya: { breatheIn: 11, breatheOut: 12, hold: 13 },
+    theo: { breatheIn: 14, breatheOut: 15, hold: 16 },
   },
 }));
 
@@ -27,9 +24,11 @@ import { Asset } from "expo-asset";
 import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
 import { Platform } from "react-native";
 import {
+  playEndingBellSound,
   playGuidedBreathingSound,
   releaseGuidedBreathingAudio,
   setupGuidedBreathingAudio,
+  stopGuidedBreathingAudio,
 } from "../audio";
 
 const mockCreateAudioPlayer = createAudioPlayer as jest.Mock;
@@ -116,50 +115,111 @@ describe("guided breathing audio", () => {
     expect(mockPlayers[1]!.play).toHaveBeenCalledTimes(1);
   });
 
-  it("cues only the direction changes in the bell mode, with a different sound each way", async () => {
-    await setupGuidedBreathingAudio("bell");
+  it.each(["step", "completion"])(
+    "cancels a pending %s cue when the session pauses",
+    async (cue) => {
+      await setupGuidedBreathingAudio("bell");
+      const pending =
+        cue === "step" ? playGuidedBreathingSound("breatheIn") : playEndingBellSound();
+      stopGuidedBreathingAudio();
+      await pending;
+      for (const player of mockPlayers) expect(player.play).not.toHaveBeenCalled();
 
-    // Ending bell, inhale, exhale. No hold cue: `buildStepsMetadata` gives the id `hold` to
-    // both the step after the inhale and the step after the exhale, so a bell there would
-    // sound twice a cycle and break the alternation — on Square, the default pattern, that
-    // produced three identical bells in a row.
-    expect(mockPlayers).toHaveLength(3);
+      await playGuidedBreathingSound("breatheOut");
+      expect(mockPlayers[2]!.play).toHaveBeenCalledTimes(1);
+    },
+  );
 
-    const [, breatheIn, breatheOut] = mockPlayers;
-    expect(breatheIn!.source).not.toEqual(breatheOut!.source);
-    expect(breatheIn!.source).toEqual({ assetId: 8, uri: "file:///audio/8.mp3" });
-    expect(breatheOut!.source).toEqual({ assetId: 9, uri: "file:///audio/9.mp3" });
-
-    // A hold cue must be silent rather than reuse a direction bell.
-    await expect(playGuidedBreathingSound("hold")).resolves.toBeUndefined();
-    expect(breatheIn!.play).not.toHaveBeenCalled();
-    expect(breatheOut!.play).not.toHaveBeenCalled();
+  it("releases partially created players on a native setup failure", async () => {
+    const remove = jest.fn();
+    mockCreateAudioPlayer.mockReturnValueOnce({ remove }).mockImplementationOnce(() => {
+      throw new Error("Player unavailable");
+    });
+    await expect(setupGuidedBreathingAudio("bell")).rejects.toThrow("Player unavailable");
+    expect(remove).toHaveBeenCalledTimes(1);
+    await setupGuidedBreathingAudio("paul");
+    await playGuidedBreathingSound("breatheIn");
+    expect(mockPlayers[1]!.play).toHaveBeenCalledTimes(1);
   });
 
-  it("alternates the bells across a full square cycle", async () => {
-    await setupGuidedBreathingAudio("bell");
-    const [, breatheIn, breatheOut] = mockPlayers;
+  it.each([
+    ["bell", [8, 10, 9, 10, 8]],
+    ["maya", [11, 13, 12, 13, 11]],
+    ["theo", [14, 16, 15, 16, 14]],
+  ] as const)(
+    "uses distinct direction cues and repeats the hold with %s",
+    async (mode, expected) => {
+      await setupGuidedBreathingAudio(mode);
 
-    // Square is the default pattern: inhale, hold, exhale, hold — then it loops.
-    for (const step of ["breatheIn", "hold", "breatheOut", "hold", "breatheIn"] as const) {
-      await playGuidedBreathingSound(step);
+      const played: number[] = [];
+      for (const player of mockPlayers) {
+        player.play.mockImplementation(() =>
+          played.push((player.source as { assetId: number }).assetId),
+        );
+      }
+      for (const cue of ["breatheIn", "hold", "breatheOut", "hold", "breatheIn"] as const) {
+        await playGuidedBreathingSound(cue);
+      }
+      expect(played).toEqual(expected);
+    },
+  );
+
+  it("alternates only the direction bells when the holds are skipped", async () => {
+    await setupGuidedBreathingAudio("bell");
+    const [, breatheIn, breatheOut, hold] = mockPlayers;
+
+    for (const cue of ["breatheIn", "breatheOut", "breatheIn"] as const) {
+      await playGuidedBreathingSound(cue);
     }
 
     expect(breatheIn!.play).toHaveBeenCalledTimes(2);
     expect(breatheOut!.play).toHaveBeenCalledTimes(1);
+    expect(hold!.play).not.toHaveBeenCalled();
   });
 
-  it("creates only the ending bell player for the disabled mode", async () => {
+  it("leaves other audio alone and stays silent through completion when disabled", async () => {
     await setupGuidedBreathingAudio("disabled");
+    await playGuidedBreathingSound("breatheIn");
+    await playEndingBellSound();
 
-    expect(mockCreateAudioPlayer).toHaveBeenCalledTimes(1);
-    expect(mockCreateAudioPlayer.mock.calls[0][0]).toEqual({
-      assetId: 1,
-      uri: "file:///audio/1.mp3",
-    });
-
-    await expect(playGuidedBreathingSound("breatheIn")).resolves.toBeUndefined();
-    expect(mockPlayers).toHaveLength(1);
-    expect(mockPlayers[0]!.play).not.toHaveBeenCalled();
+    expect(mockSetAudioModeAsync).not.toHaveBeenCalled();
+    expect(mockAssetFromModule).not.toHaveBeenCalled();
+    expect(mockCreateAudioPlayer).not.toHaveBeenCalled();
   });
+
+  it("releases the previous voice and completion bell when switching to disabled", async () => {
+    await setupGuidedBreathingAudio("paul");
+    await setupGuidedBreathingAudio("disabled");
+    await playGuidedBreathingSound("hold");
+    await playEndingBellSound();
+
+    expect(mockPlayers).toHaveLength(4);
+    for (const player of mockPlayers) {
+      expect(player.remove).toHaveBeenCalledTimes(1);
+      expect(player.play).not.toHaveBeenCalled();
+    }
+  });
+
+  it.each(["laura", "paul", "maya", "theo", "bell"] as const)(
+    "keeps the completion bell for %s",
+    async (mode) => {
+      await setupGuidedBreathingAudio(mode);
+      await playEndingBellSound();
+      expect(mockPlayers[0]!.play).toHaveBeenCalledTimes(1);
+    },
+  );
+});
+
+it("stops a late spoken cue before the short bell, the next cue and completion", async () => {
+  await setupGuidedBreathingAudio("paul", true);
+  const [ending, inhale, exhale, , short] = mockPlayers.slice(-5);
+  await playGuidedBreathingSound("breatheIn");
+  await playGuidedBreathingSound("shortBell");
+  expect(inhale!.pause).toHaveBeenCalled();
+  expect(short!.play).toHaveBeenCalled();
+  await playGuidedBreathingSound("breatheOut");
+  expect(short!.pause).toHaveBeenCalled();
+  await playEndingBellSound();
+  expect(exhale!.pause).toHaveBeenCalled();
+  expect(ending!.play).toHaveBeenCalled();
 });

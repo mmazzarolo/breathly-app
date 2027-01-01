@@ -2,7 +2,7 @@
   "expo": {
     "name": "Breathly",
     "slug": "breathly",
-    "version": "2.2.0",
+    "version": "3.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -12,11 +12,12 @@
     "assetBundlePatterns": ["**/*"],
     "ios": {
       "supportsTablet": true,
-      "icon": "./assets/icon.png",
-      "buildNumber": "18",
+      "icon": { "light": "./assets/icon.png", "dark": "./assets/icon-dark.png" },
+      "buildNumber": "34",
       "bundleIdentifier": "com.mmazzarolo.breathly",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIBackgroundModes": ["audio"]
       }
     },
     "android": {
@@ -24,18 +25,20 @@
         "android.permission.ACCESS_NETWORK_STATE",
         "android.permission.INTERNET",
         "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.RECORD_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
         "com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE"
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-adaptive-icon-foreground.png",
         "monochromeImage": "./assets/android-adaptive-icon-monochrome.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#fcf5ec"
       },
       "icon": "./assets/icon.png",
       "package": "com.mmazzarolo.breathly",
-      "versionCode": 3145750
+      "versionCode": 3145764
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -58,6 +61,9 @@
       [
         "expo-build-properties",
         {
+          "ios": {
+            "enableSceneSupport": true
+          },
           "android": {
             "enableProguardInReleaseBuilds": true
           }
@@ -82,8 +88,11 @@
             "backgroundColor": "#0f172a"
           },
           "android": {
-            "drawable": {
-              "icon": "./assets/android-splash-screen-icon.xml"
+            "image": "./assets/android-splash.png",
+            "imageWidth": 164,
+            "resizeMode": "contain",
+            "dark": {
+              "image": "./assets/android-splash-dark.png"
             }
           }
         }

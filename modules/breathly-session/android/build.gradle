@@ -1,0 +1,18 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+group = 'app.breathly.session'
+version = '3.0.0'
+android {
+  defaultConfig {
+    versionName '3.0.0'
+    versionCode 1
+  }
+  namespace 'app.breathly.session'
+  sourceSets.main.assets.srcDir '../ios/Cues'
+}
+
+dependencies {
+  testImplementation 'junit:junit:4.13.2'
+}

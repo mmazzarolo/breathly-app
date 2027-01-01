@@ -1,5 +1,5 @@
 import * as Haptics from "expo-haptics";
-import React, { FC, useState } from "react";
+import React, { FC, useEffect, useState } from "react";
 import {
   GestureResponderEvent,
   Platform,
@@ -20,6 +20,11 @@ export const Pressable: FC<PressableProps> = ({
   ...otherProps
 }) => {
   const [currentlyLongPressed, setCurrentlyLongPressed] = useState(false);
+  // Reaching a stepper limit can disable the control before press-out arrives.
+  // Do not resume that old gesture when the user steps back from the limit.
+  useEffect(() => {
+    if (otherProps.disabled) setCurrentlyLongPressed(false);
+  }, [otherProps.disabled]);
   // Increase the hitslop a bit for accessibility purposes.
   const hitSlop = {
     top: 4,

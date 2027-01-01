@@ -62,9 +62,7 @@ describe.each(implementations)("the %s settings UI", (_platform, SettingsUI) => 
       />,
     );
 
-    // iOS and web both name these. Android does not, and this test cannot see it: Compose
-    // components need the native runtime, and a TypeScript contract cannot require an
-    // accessibility label. That gap is documented at the call site in settings-ui.android.tsx.
+    // The controls hosted inside Compose are covered by settings-ui-android.test.tsx.
     expect(screen.queryByLabelText(/increase/i)).not.toBeNull();
     expect(screen.queryByLabelText(/decrease/i)).not.toBeNull();
   });

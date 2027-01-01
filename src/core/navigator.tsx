@@ -1,4 +1,11 @@
-import { NavigationContainer, DefaultTheme, DarkTheme } from "@react-navigation/native";
+import {
+  type LinkingOptions,
+  type NavigatorScreenParams,
+  NavigationContainer,
+  DefaultTheme,
+  DarkTheme,
+  useFocusEffect,
+} from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import React, { FC } from "react";
 import { Platform } from "react-native";
@@ -7,30 +14,68 @@ import { colors } from "@breathly/design/colors";
 import { useColorScheme } from "@breathly/design/theme";
 import { ExerciseScreen } from "@breathly/screens/exercise-screen/exercise-screen";
 import { HomeScreen } from "@breathly/screens/home-screen/home-screen";
-import {
-  SettingsRootScreen,
-  SettingsPatternPickerScreen,
-} from "@breathly/screens/settings-screen/settings-screen";
+import { SettingsPatternEditorScreen } from "@breathly/screens/settings-screen/pattern-editor";
+import { SettingsPatternPickerScreen } from "@breathly/screens/settings-screen/pattern-picker";
+import { SettingsRootScreen } from "@breathly/screens/settings-screen/settings-screen";
 import { useNativeSettingsTheme } from "@breathly/screens/settings-screen/settings-theme";
 
 export type RootStackParamList = {
   Home: undefined;
-  Exercise: undefined;
-  Settings: undefined;
+  Exercise: { silent?: true; ribbonMs?: number } | undefined;
+  Settings: NavigatorScreenParams<SettingsStackParamList> | undefined;
 };
 const RootStack = createNativeStackNavigator<RootStackParamList>();
 
 export type SettingsStackParamList = {
-  SettingsRoot: undefined;
-  SettingsPatternPicker: undefined;
+  SettingsRoot: { focusAudio: true } | undefined;
+  SettingsPatternPicker: { focusId?: string; fromHome?: boolean } | undefined;
+  SettingsPatternEditor: { id?: string };
 };
 
 const SettingsStack = createNativeStackNavigator<SettingsStackParamList>();
 
+// Keep internal routes in React Navigation's browser history. All share the
+// same document URL, both under /app/ and when running Expo at the root.
+// Never parse a URL into routes. Refreshes start at Home, which only reads
+// a preset from ?pattern= and checks it against the built-in list.
+const linking: LinkingOptions<RootStackParamList> | undefined =
+  Platform.OS === "web"
+    ? {
+        prefixes: [],
+        getStateFromPath: () => undefined,
+        getPathFromState: () => window.location.pathname + window.location.search,
+      }
+    : undefined;
+
+// React Navigation hides inactive screens. Restore keyboard focus to the
+// control that opened the next screen when it becomes visible again.
+function WebFocus({ children }: React.PropsWithChildren) {
+  const last = React.useRef<HTMLElement | null>(null);
+  useFocusEffect(
+    React.useCallback(() => {
+      const target = last.current;
+      if (!target) return;
+      const frame = requestAnimationFrame(() => {
+        if (target.isConnected && document.activeElement === document.body) target.focus();
+      });
+      return () => cancelAnimationFrame(frame);
+    }, []),
+  );
+  return (
+    <div style={{ display: "contents" }} onFocus={(event) => (last.current = event.target)}>
+      {children}
+    </div>
+  );
+}
+const focusLayout =
+  Platform.OS === "web"
+    ? ({ children }: React.PropsWithChildren) => <WebFocus>{children}</WebFocus>
+    : undefined;
+
 export const Navigator: FC = () => {
   const colorScheme = useColorScheme();
   const baseTheme = colorScheme === "dark" ? DarkTheme : DefaultTheme;
-  const backgroundColor = colorScheme === "dark" ? colors["slate-900"] : colors["stone-100"];
+  const backgroundColor = colorScheme === "dark" ? "#111d30" : "#fcf8f2";
   // On Android the settings stack matches the stock settings app: window and
   // top bar use the Material window tone instead of the app background.
   const nativeSettingsTheme = useNativeSettingsTheme(colorScheme === "dark" ? "dark" : "light");
@@ -44,7 +89,7 @@ export const Navigator: FC = () => {
   };
   return (
     <SafeAreaProvider style={{ backgroundColor }}>
-      <NavigationContainer theme={theme}>
+      <NavigationContainer theme={theme} linking={linking}>
         <RootStack.Navigator
           initialRouteName="Home"
           screenOptions={{
@@ -53,6 +98,7 @@ export const Navigator: FC = () => {
         >
           <RootStack.Screen
             name="Home"
+            layout={focusLayout}
             component={HomeScreen}
             options={{
               animation: Platform.OS === "ios" ? "fade" : "simple_push",
@@ -62,7 +108,7 @@ export const Navigator: FC = () => {
             name="Exercise"
             component={ExerciseScreen}
             options={{
-              animation: Platform.OS === "ios" ? "fade" : "simple_push",
+              animation: "none",
             }}
           />
           <RootStack.Screen
@@ -98,7 +144,7 @@ export const Navigator: FC = () => {
                       : colors["slate-800"],
               };
               return (
-                <SettingsStack.Navigator initialRouteName="SettingsRoot">
+                <SettingsStack.Navigator initialRouteName="SettingsRoot" screenLayout={focusLayout}>
                   <SettingsStack.Screen
                     name="SettingsRoot"
                     component={SettingsRootScreen}
@@ -112,7 +158,7 @@ export const Navigator: FC = () => {
                       headerStyle:
                         Platform.OS === "ios" ? undefined : commonHeaderSettings.headerStyle,
                       headerLargeTitleEnabled: true,
-                      headerTitle: "Customizations",
+                      headerTitle: "Settings",
                       headerLargeTitleShadowVisible: true,
                     }}
                   />
@@ -120,9 +166,14 @@ export const Navigator: FC = () => {
                     name="SettingsPatternPicker"
                     component={SettingsPatternPickerScreen}
                     options={{
-                      headerTitle: "Breathing Patterns",
+                      headerTitle: "Patterns",
                       ...commonHeaderSettings,
                     }}
+                  />
+                  <SettingsStack.Screen
+                    name="SettingsPatternEditor"
+                    component={SettingsPatternEditorScreen}
+                    options={{ ...commonHeaderSettings, headerTitle: "New pattern" }}
                   />
                 </SettingsStack.Navigator>
               );

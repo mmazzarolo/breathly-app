@@ -1,0 +1,54 @@
+appId: com.mmazzarolo.breathly
+name: Cancelling a duplicate returns to the unsaved original
+---
+- clearState
+- launchApp
+- tapOn:
+    id: home.pattern
+- scrollUntilVisible:
+    element:
+      id: settings.custom-pattern
+    direction: DOWN
+- tapOn:
+    id: settings.custom-pattern
+- tapOn:
+    id: settings.pattern.save
+- tapOn:
+    id: settings.patterns.edit
+- tapOn:
+    id: "settings.pattern.custom-.*"
+- tapOn:
+    id: settings.custom-pattern.step.0.increase
+- scrollUntilVisible:
+    element:
+      id: settings.pattern.duplicate
+    direction: DOWN
+- tapOn:
+    id: settings.pattern.duplicate
+- runFlow:
+    file: ../subflows/finish-name.yaml
+- tapOn:
+    id: settings.custom-pattern.step.2.increase
+- runFlow:
+    file: ../subflows/cancel-editor.yaml
+- assertVisible: "Discard changes.*"
+- tapOn: "Discard"
+- assertVisible:
+    id: settings.custom-pattern.step.0.value
+    text: "4.5 s"
+- assertVisible:
+    id: settings.custom-pattern.step.2.value
+    text: "4 s"
+- runFlow:
+    file: ../subflows/cancel-editor.yaml
+- tapOn: "Keep editing"
+- tapOn:
+    id: settings.pattern.save
+- assertVisible:
+    id: settings.patterns.done
+- tapOn:
+    id: settings.patterns.done
+- tapOn:
+    id: "settings.pattern.custom-.*"
+- assertVisible:
+    id: home.screen

@@ -6,5 +6,4 @@ export interface PatternPreset {
   id: string;
   name: string;
   steps: PatternSteps;
-  description: string;
 }

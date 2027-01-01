@@ -13,28 +13,20 @@ name: Customize and persist settings
     visible:
       id: "settings.screen"
     timeout: 5000
-- assertVisible: ".*Square \\(4-4-4-4\\).*"
+- assertVisible: ".*Square.*"
 - tapOn:
     id: "settings.pattern"
 - assertVisible:
     id: "settings.patterns.screen"
 - tapOn:
     id: "settings.pattern.deep-calm"
-- runFlow:
-    file: ../subflows/return-from-patterns.yaml
-- assertVisible: ".*Deep Calm \\(4-7-8-0\\).*"
+- assertVisible: ".*Deep Calm.*"
 - runFlow:
     file: ../subflows/set-disabled-voice.yaml
-- tapOn:
-    id: "settings.system-theme"
 - runFlow:
     file: ../subflows/set-dark-theme.yaml
 - tapOn:
     id: "settings.vibration"
-- scrollUntilVisible:
-    element:
-      id: "settings.timer.increase"
-    direction: DOWN
 - tapOn:
     id: "settings.timer.increase"
 - runFlow:
@@ -53,13 +45,9 @@ name: Customize and persist settings
     visible:
       id: "settings.screen"
     timeout: 5000
-- assertVisible: ".*Deep Calm \\(4-7-8-0\\).*"
-- assertVisible: ".*Disabled.*"
-- assertVisible: ".*Dark theme.*"
-- scrollUntilVisible:
-    element:
-      id: "settings.timer.value"
-    direction: DOWN
+- assertVisible: ".*Deep Calm.*"
+- assertVisible: ".*Off.*"
+- assertVisible: ".*Dark.*"
 - assertVisible:
     id: "settings.timer.value"
-    text: "3"
+    text: "2.5 min"

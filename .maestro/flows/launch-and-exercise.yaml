@@ -9,8 +9,10 @@ name: Launch and exercise smoke test
     timeout: 10000
 - assertVisible:
     id: "home.start-session"
+# Inspect the three-second countdown before waiting for animations to finish.
 - tapOn:
     id: "home.start-session"
+    waitToSettleTimeoutMs: 200
 - assertVisible:
     id: "exercise.interlude"
 - extendedWaitUntil:
@@ -22,7 +24,9 @@ name: Launch and exercise smoke test
 - assertVisible:
     id: "exercise.step"
 - tapOn:
-    id: "exercise.close"
+    id: exercise.pause
+- tapOn:
+    id: exercise.close
 - extendedWaitUntil:
     visible:
       id: "home.screen"

@@ -1,5 +1,6 @@
 import type React from "react";
 import type { PropsWithChildren } from "react";
+import type { View } from "react-native";
 
 export interface SectionProps {
   label: string;
@@ -11,10 +12,9 @@ export interface SectionProps {
 interface CommonItemProps {
   label?: string;
   secondaryLabel?: string;
+  focusRef?: React.Ref<View>;
   testID?: string;
-  // Rendered by the iOS implementation only.
-  iconName?: string;
-  iconBackgroundColor?: string;
+  accessibilityLabel?: string;
 }
 
 export interface LinkItemProps extends CommonItemProps {
@@ -25,10 +25,12 @@ export interface LinkItemProps extends CommonItemProps {
 export interface PickerItemProps extends CommonItemProps {
   value: string;
   options: { label: string; value: string }[];
+  actionOnly?: boolean;
   onValueChange: (value: string) => unknown;
 }
 
 export interface SwitchItemProps extends CommonItemProps {
+  disabled?: boolean;
   value: boolean;
   onValueChange?: (newValue: boolean) => void;
 }
@@ -40,11 +42,13 @@ export interface StepperItemProps extends CommonItemProps {
   onIncrease?: () => unknown;
   onDecrease?: () => unknown;
   fractionDigits?: number;
+  spokenValue?: string;
 }
 
 export interface HeaderProps {
   title: string;
   onBack: () => void;
+  action?: React.ReactNode;
 }
 
 export interface RadioButtonItemProps extends CommonItemProps {

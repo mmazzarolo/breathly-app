@@ -1,0 +1,87 @@
+appId: com.mmazzarolo.breathly
+name: Create and duplicate a personal pattern, then restore it after relaunch
+---
+- clearState
+- launchApp
+- tapOn:
+    id: home.customize
+- tapOn:
+    id: settings.pattern
+- scrollUntilVisible:
+    element:
+      id: settings.custom-pattern
+    direction: DOWN
+- tapOn:
+    id: settings.custom-pattern
+- tapOn:
+    id: settings.pattern.name
+- waitForAnimationToEnd
+- inputText: Morning
+- runFlow:
+    file: ../subflows/finish-name.yaml
+- tapOn:
+    id: settings.custom-pattern.step.0.increase
+- assertVisible:
+    id: settings.custom-pattern.step.0.value
+    text: "4.5 s"
+- tapOn:
+    id: settings.pattern.save
+- assertVisible: ".*Morning.*"
+- tapOn:
+    id: settings.patterns.edit
+- assertVisible:
+    id: settings.patterns.done
+- tapOn: ".*Morning.*"
+- scrollUntilVisible:
+    element:
+      id: settings.pattern.duplicate
+    direction: DOWN
+- tapOn:
+    id: settings.pattern.duplicate
+- runFlow:
+    file: ../subflows/finish-name.yaml
+- tapOn:
+    id: settings.custom-pattern.step.2.increase
+- tapOn:
+    id: settings.pattern.save
+- assertVisible: ".*Morning 2.*"
+- tapOn:
+    id: settings.patterns.done
+- tapOn: ".*Morning 2.*"
+- runFlow:
+    file: ../subflows/close-settings.yaml
+- killApp
+- launchApp
+- assertVisible: ".*Morning 2.*"
+- tapOn:
+    id: home.customize
+- tapOn:
+    id: settings.pattern
+- tapOn:
+    id: settings.patterns.edit
+- assertVisible:
+    id: settings.patterns.done
+- tapOn: ".*Morning 2.*"
+- assertVisible:
+    id: settings.custom-pattern.step.2.value
+    text: "4.5 s"
+- scrollUntilVisible:
+    element:
+      id: settings.pattern.delete
+    direction: DOWN
+- tapOn:
+    id: settings.pattern.delete
+- tapOn: "Cancel"
+- tapOn:
+    id: settings.pattern.delete
+- assertVisible: ".*Your next session will use Square.*"
+- tapOn: "Delete"
+- assertNotVisible: ".*Morning 2.*"
+- tapOn:
+    id: settings.patterns.edit
+- assertVisible:
+    id: settings.patterns.done
+- tapOn: ".*Morning.*"
+- assertVisible:
+    id: settings.custom-pattern.step.2.value
+    text: "4 s"
