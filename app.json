@@ -13,7 +13,7 @@
     "ios": {
       "supportsTablet": true,
       "icon": { "light": "./assets/icon.png", "dark": "./assets/icon-dark.png" },
-      "buildNumber": "34",
+      "buildNumber": "35",
       "bundleIdentifier": "com.mmazzarolo.breathly",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
