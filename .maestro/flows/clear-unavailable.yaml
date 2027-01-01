@@ -1,0 +1,38 @@
+appId: com.mmazzarolo.breathly
+name: Resolve unavailable audio from Home without changing the chosen duration
+---
+- clearState
+- launchApp
+- tapOn:
+    id: home.customize
+- tapOn:
+    id: settings.screen-off
+- repeat:
+    times: 4
+    commands:
+      - tapOn:
+          id: settings.timer.decrease
+- assertVisible:
+    id: settings.screen-off.unavailable
+- runFlow:
+    file: ../subflows/close-settings.yaml
+- tapOn:
+    id: home.review-audio
+- tapOn:
+    id: settings.choose-duration
+- assertVisible:
+    id: settings.timer.value
+    text: "No limit"
+- scrollUntilVisible:
+    element:
+      id: settings.keep-off
+    direction: DOWN
+- tapOn:
+    id: settings.keep-off
+- assertNotVisible:
+    id: settings.choose-duration
+- runFlow:
+    file: ../subflows/close-settings.yaml
+- assertNotVisible:
+    id: home.review-audio
+- assertVisible: ".*No limit.*"

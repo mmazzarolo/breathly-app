@@ -16,32 +16,23 @@ tags:
     commands:
       - tapOn: "Don't Show Again"
 - extendedWaitUntil:
-    visible: "Start a new session"
+    visible: "Start a new session|Start session"
     timeout: 10000
 - waitForAnimationToEnd:
     timeout: 2500
 - takeScreenshot:
     path: "home-${VISUAL_VARIANT}"
-- tapOn: "Customize the experience"
+- tapOn: "Customize the experience|Settings"
 - extendedWaitUntil:
-    visible: "Breathing pattern"
+    visible: "Breathing pattern|Session"
     timeout: 5000
 - waitForAnimationToEnd:
     timeout: 1000
 - takeScreenshot:
     path: "settings-${VISUAL_VARIANT}"
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - tapOn: "Pattern"
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - tapOn: ".*Pattern.*Square \\(4-4-4-4\\).*"
+- tapOn: "Pattern|.*Pattern.*Square.*"
 - extendedWaitUntil:
-    visible: "Pattern presets"
+    visible: "Pattern presets|Presets"
     timeout: 5000
 - waitForAnimationToEnd:
     timeout: 1000

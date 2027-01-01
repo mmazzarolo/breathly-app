@@ -1,6 +1,7 @@
 {
   "cli": {
     "version": ">= 2.6.0",
+    "appVersionSource": "local",
     "promptToConfigurePushNotifications": false
   },
   "build": {
@@ -11,7 +12,19 @@
     "preview": {
       "distribution": "internal"
     },
-    "production": {}
+    "simulator": {
+      "extends": "production",
+      "ios": { "simulator": true }
+    },
+    "android-qa": {
+      "extends": "production",
+      "android": { "buildType": "apk" }
+    },
+    "production": {
+      "ios": {
+        "image": "macos-tahoe-26.6-xcode-27.1"
+      }
+    }
   },
   "submit": {
     "production": {

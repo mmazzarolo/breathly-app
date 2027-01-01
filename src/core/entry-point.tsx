@@ -4,6 +4,7 @@ import { Appearance, Platform, UIManager, View, LayoutAnimation } from "react-na
 import { fonts as fontAssets } from "@breathly/assets/fonts";
 import { Navigator } from "@breathly/core/navigator";
 import { useHydration, useSettingsStore } from "@breathly/stores/settings";
+import { ReduceMotionProvider } from "@breathly/utils/use-accessibility-preferences";
 import {
   initializeImmersiveMode,
   useStickyImmersiveReset,
@@ -24,9 +25,11 @@ initializeImmersiveMode();
 // App entry point used to wrap the core logic of the app with context providers
 export const EntryPoint: FC = () => {
   return (
-    <SplashScreenManager>
-      <Main />
-    </SplashScreenManager>
+    <ReduceMotionProvider>
+      <SplashScreenManager>
+        <Main />
+      </SplashScreenManager>
+    </ReduceMotionProvider>
   );
 };
 
@@ -48,7 +51,8 @@ const Main: FC = () => {
   // the system. It changes the app's appearance only, never the system's.
   useEffect(() => {
     if (!hydrated) return;
-    Appearance.setColorScheme(shouldFollowSystemDarkMode ? "unspecified" : theme);
+    if (Platform.OS !== "web")
+      Appearance.setColorScheme(shouldFollowSystemDarkMode ? "unspecified" : theme);
   }, [hydrated, shouldFollowSystemDarkMode, theme]);
 
   // Animate the layout when the stored theme arrives, and on every later change.

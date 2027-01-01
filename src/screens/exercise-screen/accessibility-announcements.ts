@@ -27,7 +27,7 @@ export const getStepAccessibilityLabel = (label: string, durationMs: number) =>
   `${label}, ${formatStepDuration(durationMs)}`;
 
 export const getInterludeAccessibilityLabel = (secondsLeft: number) =>
-  `Starting session in ${secondsLeft}`;
+  secondsLeft === 3 ? "Get ready. 3" : String(secondsLeft);
 
 export const sessionCompleteAnnouncement = "Session complete";
 

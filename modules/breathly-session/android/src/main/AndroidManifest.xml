@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+  <uses-permission android:name="android.permission.WAKE_LOCK"/>
+  <application>
+    <receiver android:name="app.breathly.session.GuideAction" android:exported="false"/>
+    <service android:name="app.breathly.session.GuideService" android:foregroundServiceType="mediaPlayback" android:exported="false" android:stopWithTask="false" />
+  </application>
+</manifest>

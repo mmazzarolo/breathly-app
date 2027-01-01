@@ -1,6 +1,6 @@
 import { getRemainingSplashDurationMs, minimumSplashDurationMs } from "../splash-screen-timing";
 
-describe("splash screen timing", () => {
+describe("iOS splash screen timing", () => {
   it("keeps the splash visible for the remaining minimum duration", () => {
     expect(getRemainingSplashDurationMs(1_000, 1_250)).toBe(minimumSplashDurationMs - 250);
   });

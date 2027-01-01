@@ -27,6 +27,7 @@ credentials.json
 !.env.*.example
 
 # Build output
+/modules/breathly-session/android/build/
 *.ipa
 *.apk
 *.aab

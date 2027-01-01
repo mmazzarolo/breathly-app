@@ -1,0 +1,52 @@
+appId: com.mmazzarolo.breathly
+name: Select on Home and pause before ending a timed exercise
+---
+- clearState
+- launchApp
+- tapOn:
+    id: home.pattern
+- tapOn:
+    id: settings.pattern.deep-calm
+- assertVisible:
+    id: home.screen
+- assertVisible: ".*2 minutes 13 seconds.*"
+- tapOn:
+    id: home.customize
+- tapOn:
+    id: settings.timer.decrease
+- assertVisible:
+    id: settings.timer.value
+    text: "1.5 min"
+- assertVisible: ".*5 breaths take 1 minute 35 seconds.*"
+- runFlow:
+    file: ../subflows/close-settings.yaml
+- assertVisible: ".*1 minute 35 seconds.*"
+- tapOn:
+    id: home.start-session
+- extendedWaitUntil:
+    visible:
+      id: exercise.running
+    timeout: 10000
+- assertNotVisible:
+    id: exercise.close
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: exercise.pause
+- assertVisible:
+    id: exercise.paused
+- tapOn:
+    id: exercise.resume
+- tapOn:
+    id: exercise.pause
+- tapOn:
+    id: exercise.close
+- assertVisible:
+    id: home.screen

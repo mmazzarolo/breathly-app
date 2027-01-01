@@ -28,7 +28,9 @@ name: Pause exercise while backgrounded
       id: "exercise.running"
     timeout: 5000
 - tapOn:
-    id: "exercise.close"
+    id: exercise.pause
+- tapOn:
+    id: exercise.close
 - extendedWaitUntil:
     visible:
       id: "home.screen"

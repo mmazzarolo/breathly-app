@@ -21,6 +21,8 @@ describe("exercise accessibility labels", () => {
   });
 
   it("reads the countdown of the interlude", () => {
-    expect(getInterludeAccessibilityLabel(3)).toBe("Starting session in 3");
+    expect(getInterludeAccessibilityLabel(3)).toBe("Get ready. 3");
+    expect(getInterludeAccessibilityLabel(2)).toBe("2");
+    expect(getInterludeAccessibilityLabel(1)).toBe("1");
   });
 });
