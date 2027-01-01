@@ -38,7 +38,7 @@
       },
       "icon": "./assets/icon.png",
       "package": "com.mmazzarolo.breathly",
-      "versionCode": 3145764
+      "versionCode": 3145765
     },
     "web": {
       "favicon": "./assets/favicon.png"

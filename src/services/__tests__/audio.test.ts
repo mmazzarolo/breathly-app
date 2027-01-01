@@ -1,5 +1,6 @@
 jest.mock("expo-audio", () => ({
   createAudioPlayer: jest.fn(),
+  createAudioPlaylist: jest.fn(),
   setAudioModeAsync: jest.fn(),
 }));
 
@@ -21,7 +22,7 @@ jest.mock("@breathly/assets/sounds", () => ({
 }));
 
 import { Asset } from "expo-asset";
-import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
+import { createAudioPlayer, createAudioPlaylist, setAudioModeAsync } from "expo-audio";
 import { Platform } from "react-native";
 import {
   playEndingBellSound,
@@ -32,6 +33,7 @@ import {
 } from "../audio";
 
 const mockCreateAudioPlayer = createAudioPlayer as jest.Mock;
+const mockCreateAudioPlaylist = createAudioPlaylist as jest.Mock;
 const mockSetAudioModeAsync = setAudioModeAsync as jest.Mock;
 const mockAssetFromModule = Asset.fromModule as jest.Mock;
 const mockPlayers: Array<{
@@ -39,6 +41,8 @@ const mockPlayers: Array<{
   pause: jest.Mock;
   play: jest.Mock;
   remove: jest.Mock;
+  destroy: jest.Mock;
+  release: jest.Mock;
   seekTo: jest.Mock;
 }> = [];
 const originalPlatform = Platform.OS;
@@ -49,17 +53,21 @@ beforeAll(() => {
 
 beforeEach(() => {
   mockSetAudioModeAsync.mockResolvedValue(undefined);
-  mockCreateAudioPlayer.mockImplementation((source: unknown) => {
+  const makePlayer = (source: unknown) => {
     const player = {
       source,
       pause: jest.fn(),
       play: jest.fn(),
       remove: jest.fn(),
+      destroy: jest.fn(),
+      release: jest.fn(),
       seekTo: jest.fn().mockResolvedValue(undefined),
     };
     mockPlayers.push(player);
     return player;
-  });
+  };
+  mockCreateAudioPlayer.mockImplementation(makePlayer);
+  mockCreateAudioPlaylist.mockImplementation(({ sources }) => makePlayer(sources[0]));
   mockAssetFromModule.mockImplementation((assetId: number) => {
     const asset: {
       uri: string;
@@ -98,7 +106,8 @@ describe("guided breathing audio", () => {
       interruptionMode: "duckOthers",
     });
     expect(mockAssetFromModule).toHaveBeenCalledTimes(4);
-    expect(mockCreateAudioPlayer.mock.calls.map(([source]) => source)).toEqual([
+    expect(mockCreateAudioPlayer).not.toHaveBeenCalled();
+    expect(mockCreateAudioPlaylist.mock.calls.map(([options]) => options.sources[0])).toEqual([
       { assetId: 1, uri: "file:///audio/1.mp3" },
       { assetId: 2, uri: "file:///audio/2.mp3" },
       { assetId: 3, uri: "file:///audio/3.mp3" },
@@ -131,12 +140,16 @@ describe("guided breathing audio", () => {
   );
 
   it("releases partially created players on a native setup failure", async () => {
-    const remove = jest.fn();
-    mockCreateAudioPlayer.mockReturnValueOnce({ remove }).mockImplementationOnce(() => {
-      throw new Error("Player unavailable");
-    });
+    const release = jest.fn();
+    const destroy = jest.fn();
+    mockCreateAudioPlaylist
+      .mockReturnValueOnce({ pause: jest.fn(), destroy, release })
+      .mockImplementationOnce(() => {
+        throw new Error("Player unavailable");
+      });
     await expect(setupGuidedBreathingAudio("bell")).rejects.toThrow("Player unavailable");
-    expect(remove).toHaveBeenCalledTimes(1);
+    expect(destroy).toHaveBeenCalledTimes(1);
+    expect(release).toHaveBeenCalledTimes(1);
     await setupGuidedBreathingAudio("paul");
     await playGuidedBreathingSound("breatheIn");
     expect(mockPlayers[1]!.play).toHaveBeenCalledTimes(1);
@@ -184,6 +197,7 @@ describe("guided breathing audio", () => {
 
     expect(mockSetAudioModeAsync).not.toHaveBeenCalled();
     expect(mockAssetFromModule).not.toHaveBeenCalled();
+    expect(mockCreateAudioPlaylist).not.toHaveBeenCalled();
     expect(mockCreateAudioPlayer).not.toHaveBeenCalled();
   });
 
@@ -195,8 +209,47 @@ describe("guided breathing audio", () => {
 
     expect(mockPlayers).toHaveLength(4);
     for (const player of mockPlayers) {
-      expect(player.remove).toHaveBeenCalledTimes(1);
+      expect(player.destroy).toHaveBeenCalledTimes(1);
+      expect(player.release).toHaveBeenCalledTimes(1);
       expect(player.play).not.toHaveBeenCalled();
+    }
+  });
+
+  it("keeps every Android cue private and releases all clips even if cleanup fails", async () => {
+    await setupGuidedBreathingAudio("maya", true);
+    expect(mockCreateAudioPlayer).not.toHaveBeenCalled();
+    expect(mockCreateAudioPlaylist).toHaveBeenCalledTimes(5);
+    for (const [options] of mockCreateAudioPlaylist.mock.calls) {
+      expect(options.sources).toHaveLength(1);
+      expect(options.loop).toBe("none");
+    }
+    mockPlayers[0]!.pause.mockImplementationOnce(() => {
+      throw Error("pause failed");
+    });
+    mockPlayers[1]!.destroy.mockImplementationOnce(() => {
+      throw Error("destroy failed");
+    });
+    const pending = playGuidedBreathingSound("shortBell");
+    await releaseGuidedBreathingAudio();
+    await pending;
+    for (const player of mockPlayers) {
+      expect(player.play).not.toHaveBeenCalled();
+      expect(player.destroy).toHaveBeenCalledTimes(1);
+      expect(player.release).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("keeps the existing iOS cue player lifecycle", async () => {
+    Object.defineProperty(Platform, "OS", { configurable: true, value: "ios" });
+    try {
+      await setupGuidedBreathingAudio("paul");
+      await playGuidedBreathingSound("hold");
+      await releaseGuidedBreathingAudio();
+      expect(mockCreateAudioPlaylist).not.toHaveBeenCalled();
+      expect(mockPlayers[3]!.play).toHaveBeenCalledTimes(1);
+      for (const player of mockPlayers) expect(player.remove).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(Platform, "OS", { configurable: true, value: "android" });
     }
   });
 

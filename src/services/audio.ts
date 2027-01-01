@@ -1,6 +1,7 @@
 import { Asset } from "expo-asset";
 import {
   createAudioPlayer,
+  createAudioPlaylist,
   setAudioModeAsync,
   type AudioPlayer,
   type AudioSource,
@@ -19,9 +20,35 @@ const configureAudioMode = () =>
 
 type StepCue = GuidedBreathingStep | "shortBell";
 type Cue = StepCue | "endingBell";
-let currentPlayer: AudioPlayer | undefined;
+type CuePlayer = Pick<AudioPlayer, "pause" | "play" | "seekTo" | "remove">;
+let currentPlayer: CuePlayer | undefined;
 
-let players: Partial<Record<Cue, AudioPlayer>> = {};
+// On Android each Expo AudioPlayer advertises a media session. Headset Play
+// could replay an individual cue, even on Home. A single-item playlist uses
+// the same decoder without publishing controls. Only GuideService owns those.
+const createCuePlayer = (source: AudioSource): CuePlayer => {
+  if (Platform.OS !== "android") return createAudioPlayer(source);
+  const clip = createAudioPlaylist({ sources: [source], loop: "none" });
+  return {
+    play: () => clip.play(),
+    pause: () => clip.pause(),
+    seekTo: (seconds) => clip.seekTo(seconds),
+    remove() {
+      try {
+        clip.pause();
+      } finally {
+        try {
+          clip.destroy();
+        } finally {
+          // destroy unregisters the playlist. release frees its native player.
+          clip.release();
+        }
+      }
+    },
+  };
+};
+
+let players: Partial<Record<Cue, CuePlayer>> = {};
 let audioOperation = Promise.resolve();
 let requestedAudioGeneration = 0;
 let playbackRequest = 0;
@@ -85,11 +112,11 @@ export function setupGuidedBreathingAudio(
     if (audioGeneration !== requestedAudioGeneration) return;
 
     try {
-      players.endingBell = createAudioPlayer(endingBellSource);
-      players.breatheIn = createAudioPlayer(breatheInSource);
-      players.breatheOut = createAudioPlayer(breatheOutSource);
-      players.hold = createAudioPlayer(holdSource);
-      if (shortSource !== undefined) players.shortBell = createAudioPlayer(shortSource);
+      players.endingBell = createCuePlayer(endingBellSource);
+      players.breatheIn = createCuePlayer(breatheInSource);
+      players.breatheOut = createCuePlayer(breatheOutSource);
+      players.hold = createCuePlayer(holdSource);
+      if (shortSource !== undefined) players.shortBell = createCuePlayer(shortSource);
     } catch (error) {
       disposeCurrentAudio();
       throw error;
